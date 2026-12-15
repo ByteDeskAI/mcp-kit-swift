@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Build and test with coverage
+        run: |
+          swift test --enable-code-coverage
+          BIN_PATH="$(swift build --show-bin-path)"
+          XCTEST_BIN="$(find "$BIN_PATH" -path '*.xctest/Contents/MacOS/*' -type f | head -n 1)"
+          PROFDATA="$(find "$BIN_PATH" -name 'default.profdata' | head -n 1)"
+          xcrun llvm-cov report "$XCTEST_BIN" -instr-profile="$PROFDATA" -ignore-filename-regex='.build|Tests/'
+          xcrun llvm-cov export -summary-only "$XCTEST_BIN" -instr-profile="$PROFDATA" -ignore-filename-regex='.build|Tests/' | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          totals = data["data"][0]["totals"]
+          for metric in ("lines", "regions", "functions"):
+              m = totals[metric]
+              pct = (m["covered"] / m["count"] * 100.0) if m["count"] else 100.0
+              print(f"{metric}: {m[\"covered\"]}/{m[\"count\"]} ({pct:.2f}%)")
+              if pct < 80.0:
+                  sys.exit(f"Coverage below 80% for {metric}: {pct:.2f}%")
+          branches = totals.get("branches", {"covered": 0, "count": 0})
+          if branches["count"] > 0:
+              pct = branches["covered"] / branches["count"] * 100.0
+              print(f"branches: {branches[\"covered\"]}/{branches[\"count\"]} ({pct:.2f}%)")
+              if pct < 80.0:
+                  sys.exit(f"Coverage below 80% for branches: {pct:.2f}%")
+          '
+
+  test-linux:
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: swift test
