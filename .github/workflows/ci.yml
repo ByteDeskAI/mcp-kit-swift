@@ -25,14 +25,16 @@ jobs:
           totals = data["data"][0]["totals"]
           for metric in ("lines", "regions", "functions"):
               m = totals[metric]
-              pct = (m["covered"] / m["count"] * 100.0) if m["count"] else 100.0
-              print(f"{metric}: {m[\"covered\"]}/{m[\"count\"]} ({pct:.2f}%)")
+              cov, cnt = m["covered"], m["count"]
+              pct = (cov / cnt * 100.0) if cnt else 100.0
+              print(f"{metric}: {cov}/{cnt} ({pct:.2f}%)")
               if pct < 80.0:
                   sys.exit(f"Coverage below 80% for {metric}: {pct:.2f}%")
           branches = totals.get("branches", {"covered": 0, "count": 0})
           if branches["count"] > 0:
-              pct = branches["covered"] / branches["count"] * 100.0
-              print(f"branches: {branches[\"covered\"]}/{branches[\"count\"]} ({pct:.2f}%)")
+              bcov, bcnt = branches["covered"], branches["count"]
+              pct = bcov / bcnt * 100.0
+              print(f"branches: {bcov}/{bcnt} ({pct:.2f}%)")
               if pct < 80.0:
                   sys.exit(f"Coverage below 80% for branches: {pct:.2f}%")
           '
